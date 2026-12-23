@@ -237,10 +237,6 @@ require('lazy').setup({
 
           -- Statusline: the bar itself is transparent (the pills draw their own backgrounds)
           hl.MiniStatuslineFilename = { fg = p.grey1, bg = p.none }
-
-          -- Noice confirm popup ("Save changes?"): choice buttons linked to opaque CursorLine/Visual
-          hl.NoiceFormatConfirm = { fg = p.grey2, bg = p.none }
-          hl.NoiceFormatConfirmDefault = { fg = p.yellow, bg = p.none, bold = true }
         end,
       }
       vim.o.background = 'dark'
@@ -391,7 +387,6 @@ require('lazy').setup({
       'saghen/blink.cmp',
       'williamboman/mason.nvim',
       'williamboman/mason-lspconfig.nvim',
-      { 'j-hui/fidget.nvim', opts = {} },
     },
 
     config = function()
@@ -736,16 +731,6 @@ require('lazy').setup({
     dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.nvim' },
     opts = {},
   },
-  {
-    'rest-nvim/rest.nvim',
-    dependencies = {
-      'nvim-treesitter/nvim-treesitter',
-      opts = function(_, opts)
-        opts.ensure_installed = opts.ensure_installed or {}
-        table.insert(opts.ensure_installed, 'http')
-      end,
-    },
-  },
 
   ------------------------------------------------------------------
   -- Navigation & search
@@ -838,31 +823,6 @@ require('lazy').setup({
     end,
   },
   {
-    'folke/flash.nvim',
-    event = 'VeryLazy',
-    opts = {
-      modes = { char = { enabled = false } },
-    },
-    keys = {
-      {
-        's',
-        mode = { 'n', 'x', 'o' },
-        function()
-          require('flash').jump()
-        end,
-        desc = 'Flash',
-      },
-      {
-        'S',
-        mode = { 'n', 'x', 'o' },
-        function()
-          require('flash').treesitter()
-        end,
-        desc = 'Flash Treesitter',
-      },
-    },
-  },
-  {
     'rmagatti/goto-preview',
     event = 'BufEnter',
     config = function()
@@ -870,29 +830,6 @@ require('lazy').setup({
         width = 200,
         height = 45,
       }
-    end,
-  },
-  {
-    'stevearc/aerial.nvim',
-    dependencies = {
-      'nvim-treesitter/nvim-treesitter',
-      'nvim-tree/nvim-web-devicons',
-    },
-    config = function()
-      require('aerial').setup {
-        on_attach = function(bufnr)
-          vim.keymap.set('n', '{', '<cmd>AerialPrev<CR>', { buffer = bufnr, desc = 'Previous symbol (Aerial)' })
-          vim.keymap.set('n', '}', '<cmd>AerialNext<CR>', { buffer = bufnr, desc = 'Next symbol (Aerial)' })
-        end,
-        layout = {
-          max_width = { 40, 0.2 },
-          min_width = 20,
-          default_direction = 'prefer_left',
-        },
-        autojump = true,
-        close_on_select = true,
-      }
-      vim.keymap.set('n', '<C-a>', '<cmd>AerialToggle<CR>', { desc = 'Toggle symbol outline (Aerial)' })
     end,
   },
   {
@@ -908,9 +845,6 @@ require('lazy').setup({
         show_hidden = true,
       },
       preview_win = {
-        -- Load previews as real buffers so snacks.image can render image files
-        -- (the default 'fast_scratch' only shows text). Toggle with <C-p>.
-        preview_method = 'load',
         -- Skip previews of big files so they can't freeze the editor
         disable_preview = function(filename)
           local stat = (vim.uv or vim.loop).fs_stat(filename)
@@ -923,15 +857,6 @@ require('lazy').setup({
           return stat.size > max_bytes
         end,
       },
-    },
-  },
-  { -- Inline image rendering (kitty graphics protocol: Ghostty, kitty, WezTerm)
-    -- Needs ImageMagick (`magick`); works through tmux with allow-passthrough on.
-    'folke/snacks.nvim',
-    priority = 1000,
-    lazy = false,
-    opts = {
-      image = { enabled = true },
     },
   },
   { 'alexghergh/nvim-tmux-navigation' },
@@ -949,7 +874,6 @@ require('lazy').setup({
   {
     'nvim-mini/mini.nvim',
     config = function()
-      require('mini.ai').setup { n_lines = 500 }
       local statusline = require 'mini.statusline'
 
       -- Transparent bar made of rounded "pills": mode | git + diagnostics | ... | lsp, filetype | position
@@ -1154,60 +1078,10 @@ require('lazy').setup({
       { '<C-g>', '<cmd>LazyGit<cr>', desc = 'LazyGit' },
     },
   },
-  {
-    'sindrets/diffview.nvim',
-    dependencies = { 'nvim-tree/nvim-web-devicons' },
-    cmd = {
-      'DiffviewOpen',
-      'DiffviewClose',
-      'DiffviewToggleFiles',
-      'DiffviewFocusFiles',
-      'DiffviewRefresh',
-      'DiffviewFileHistory',
-    },
-    keys = {
-      { '<leader>vd', '<cmd>DiffviewOpen<cr>', desc = '[V]ersion control: [D]iff working tree' },
-      { '<leader>vh', '<cmd>DiffviewFileHistory %<cr>', desc = '[V]ersion control: file [H]istory' },
-      { '<leader>vH', '<cmd>DiffviewFileHistory<cr>', desc = '[V]ersion control: branch [H]istory' },
-      { '<leader>vq', '<cmd>DiffviewClose<cr>', desc = '[V]ersion control: [Q]uit diffview' },
-    },
-    opts = {
-      enhanced_diff_hl = true, -- better diff highlight groups
-    },
-  },
 
   ------------------------------------------------------------------
   -- UI
   ------------------------------------------------------------------
-  {
-    'folke/noice.nvim',
-    event = 'VeryLazy',
-    dependencies = {
-      'MunifTanjim/nui.nvim',
-      'rcarriga/nvim-notify',
-    },
-    config = function()
-      require('noice').setup {
-        lsp = {
-          override = {
-            ['vim.lsp.util.convert_input_to_markdown_lines'] = true,
-            ['vim.lsp.util.stylize_markdown'] = true,
-            ['cmp.entry.get_documentation'] = true,
-          },
-          messages = { enabled = false },
-          hover = { enabled = true },
-          signature = { enabled = true, auto_open = { enabled = false } },
-        },
-        presets = {
-          bottom_search = false,
-          command_palette = true,
-          long_message_to_split = true,
-          inc_rename = false,
-          lsp_doc_border = true,
-        },
-      }
-    end,
-  },
   {
     'folke/which-key.nvim',
     event = 'VimEnter',
@@ -1224,25 +1098,9 @@ require('lazy').setup({
         { '<leader>r',  group = '[R]ename' },
         { '<leader>s',  group = '[S]earch' },
         { '<leader>sc', group = '[C]olorschemes / [C]ommands' },
-        { '<leader>v',  group = '[V]ersion control' },
         { '<leader>w',  group = '[W]orkspace' },
       },
     },
-  },
-  {
-    'akinsho/toggleterm.nvim',
-    version = '*',
-    config = function()
-      local Terminal = require('toggleterm.terminal').Terminal
-      local fish = Terminal:new { cmd = 'fish', hidden = true, direction = 'horizontal' }
-
-      function _fish_toggle()
-        fish:toggle(40)
-      end
-
-      vim.keymap.set('n', '<C-t>', '<cmd>lua _fish_toggle()<CR>', { desc = 'Open a terminal under the current window' })
-      vim.keymap.set('t', '<C-t>', '<cmd>lua _fish_toggle()<CR>', { desc = 'Close a terminal under the current window' })
-    end,
   },
 }, {
   ui = { border = 'rounded', backdrop = 100 }, -- 100 = no dimmed backdrop
@@ -1284,6 +1142,25 @@ vim.keymap.set('n', 'n', 'nzzzv', { desc = 'Move to next search match' })
 vim.keymap.set('n', 'N', 'Nzzzv', { desc = 'Move to previous search match' })
 
 -- Terminal
+-- <C-t> toggles a persistent fish terminal in a 40-line split along the bottom.
+-- Hiding it keeps the shell running; it's unlisted so it stays out of the tabline and H/L.
+local term_buf
+vim.keymap.set({ 'n', 't' }, '<C-t>', function()
+  local term_win = term_buf and vim.fn.bufwinid(term_buf) or -1
+  if term_win ~= -1 then
+    vim.api.nvim_win_hide(term_win)
+    return
+  end
+  vim.cmd 'botright 40split'
+  if term_buf and vim.api.nvim_buf_is_valid(term_buf) then
+    vim.api.nvim_win_set_buf(0, term_buf)
+  else
+    vim.cmd.terminal 'fish'
+    term_buf = vim.api.nvim_get_current_buf()
+    vim.bo[term_buf].buflisted = false
+  end
+  vim.cmd.startinsert()
+end, { desc = 'Toggle a terminal under the current window' })
 vim.keymap.set('t', '<C-q>', '<C-\\><C-n>', { desc = 'Exit terminal mode' })
 vim.keymap.set('t', '<C-h>', '<Cmd>wincmd h<CR>', { desc = 'Move focus to the left window' })
 vim.keymap.set('t', '<C-l>', '<Cmd>wincmd l<CR>', { desc = 'Move focus to the right window' })
