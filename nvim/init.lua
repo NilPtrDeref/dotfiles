@@ -1,7 +1,7 @@
 -- Sections:
 --   1. Options & autocmds
---   2. Plugin manager bootstrap (lazy.nvim)
---   3. Plugins
+--   2. Plugins (vim.pack)
+--   3. LSP
 --   4. Keymaps
 
 ----------------------------------------------------------------------
@@ -184,935 +184,1010 @@ vim.api.nvim_create_autocmd('QuickFixCmdPre', {
 })
 
 ----------------------------------------------------------------------
--- 2. Plugin manager bootstrap (lazy.nvim)
+-- 2. Plugins (vim.pack)
 ----------------------------------------------------------------------
-local lazypath = vim.fn.stdpath 'data' .. '/lazy/lazy.nvim'
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
-  local lazyrepo = 'https://github.com/folke/lazy.nvim.git'
-  vim.fn.system { 'git', 'clone', '--filter=blob:none', '--branch=stable', lazyrepo, lazypath }
-end
-vim.opt.rtp:prepend(lazypath)
-
-----------------------------------------------------------------------
--- 3. Plugins
-----------------------------------------------------------------------
-require('lazy').setup({
-  'tpope/vim-sleuth',
-  { 'windwp/nvim-autopairs',          event = 'InsertEnter', config = true },
-
-  ------------------------------------------------------------------
-  -- Colorscheme
-  ------------------------------------------------------------------
-  {
-    'neanias/everforest-nvim',
-    lazy = false,
-    priority = 1000,
-    config = function()
-      require('everforest').setup {
-        background = 'medium',            -- "soft" | "medium" | "hard"
-        transparent_background_level = 2, -- 2 = also status line, tab line, etc.
-        float_style = 'blend',            -- floating windows take the (transparent) Normal background
-        italics = true,
-        show_eob = false,
-        on_highlights = function(hl, p)
-          -- Popup menu (completion, cmdline completion): transparent instead of a solid bar
-          hl.Pmenu = { fg = p.fg, bg = p.none }
-          hl.PmenuSbar = { fg = p.none, bg = p.none }
-          hl.WhichKeyFloat = { fg = p.none, bg = p.none }
-
-          -- Borders between splits: the default colour (bg4) is nearly invisible on a transparent background
-          hl.VertSplit = { fg = p.grey0, bg = p.none }
-          hl.WinSeparator = { fg = p.grey0, bg = p.none }
-          hl.MiniStatuslineInactive = { fg = p.grey0, bg = p.none }
-
-          -- Tabline (mini.tabline): transparent, current tab highlighted with an accent underline
-          hl.TabLine = { fg = p.grey1, bg = p.none }
-          hl.TabLineSel = { fg = p.fg, bg = p.bg2, bold = true }
-          hl.MiniTablineHidden = { fg = p.grey1, bg = p.none }
-          hl.MiniTablineVisible = { fg = p.grey2, bg = p.none }
-          hl.MiniTablineCurrent = { fg = p.fg, bg = p.bg2, bold = true, underline = true, sp = p.green }
-          hl.MiniTablineModifiedHidden = { fg = p.yellow, bg = p.none }
-          hl.MiniTablineModifiedVisible = { fg = p.yellow, bg = p.none }
-          hl.MiniTablineModifiedCurrent = { fg = p.yellow, bg = p.bg2, bold = true, underline = true, sp = p.green }
-
-          -- Statusline: the bar itself is transparent (the pills draw their own backgrounds)
-          hl.MiniStatuslineFilename = { fg = p.grey1, bg = p.none }
-        end,
-      }
-      vim.o.background = 'dark'
-      vim.cmd.colorscheme 'everforest'
-    end,
-  },
-
-  ------------------------------------------------------------------
-  -- Completion (blink.cmp)
-  -- NOTE: previously split across autocomplete.lua and blink.lua, which
-  -- lazy.nvim merged. This is the merged result (blink.lua values won
-  -- on conflicts: version, borders, doc/menu sizes).
-  ------------------------------------------------------------------
-  {
-    'saghen/blink.cmp',
-    dependencies = {
-      'rafamadriz/friendly-snippets',
-    },
-    -- use a release tag to download pre-built binaries
-    version = '1.*',
-    ---@module 'blink.cmp'
-    ---@type blink.cmp.Config
-    opts = {
-      sources = {
-        default = { 'lsp', 'snippets', 'path', 'buffer' },
-        providers = {
-          lsp = {
-            name = 'lsp',
-            enabled = true,
-            module = 'blink.cmp.sources.lsp',
-            score_offset = 1000,
-            fallbacks = { 'buffer' },
-          },
-          snippets = {
-            name = 'snippets',
-            enabled = true,
-            module = 'blink.cmp.sources.snippets',
-            score_offset = 950,
-            max_items = 5,
-            fallbacks = { 'buffer' },
-          },
-          path = {
-            name = 'path',
-            enabled = true,
-            module = 'blink.cmp.sources.path',
-            score_offset = 900,
-            max_items = 3,
-            fallbacks = { 'buffer' },
-          },
-          buffer = {
-            name = 'buffer',
-            enabled = true,
-            module = 'blink.cmp.sources.buffer',
-            score_offset = 800,
-            max_items = 3,
-            min_keyword_length = 4,
-          },
-        },
-      },
-      keymap = {
-        preset = 'default',
-        ['<C-l>'] = { 'snippet_forward', 'fallback' },
-        ['<C-h>'] = { 'snippet_backward', 'fallback' },
-      },
-      appearance = {
-        use_nvim_cmp_as_default = true,
-        nerd_font_variant = 'mono',
-        kind_icons = {
-          Text = '󰉿',
-          Method = '󰊕',
-          Function = '󰊕',
-          Constructor = '󰒓',
-
-          Field = '󰜢',
-          Variable = '󰆦',
-          Property = '󰖷',
-
-          Class = '󱡠',
-          Interface = '󱡠',
-          Struct = '󱡠',
-          Module = '󰅩',
-
-          Unit = '󰪚',
-          Value = '󰦨',
-          Enum = '󰦨',
-          EnumMember = '󰦨',
-
-          Keyword = '󰻾',
-          Constant = '󰏿',
-
-          Snippet = '󱄽',
-          Color = '󰏘',
-          File = '󰈔',
-          Reference = '󰬲',
-          Folder = '󰉋',
-          Event = '󱐋',
-          Operator = '󰪚',
-          TypeParameter = '󰬛',
-        },
-      },
-      completion = {
-        menu = {
-          auto_show = true,
-          border = 'rounded',
-          min_width = 30,
-          max_height = 20,
-          draw = {
-            -- icon | label + detail | kind (kind moved to the right so labels line up)
-            columns = { { 'kind_icon' }, { 'label', 'label_description', gap = 1 }, { 'kind' } },
-            treesitter = { 'lsp' }, -- syntax-highlight LSP labels
-          },
-        },
-        documentation = {
-          auto_show = true,
-          auto_show_delay_ms = 200,
-          window = {
-            border = 'rounded',
-            max_height = 30,
-            max_width = 100,
-          },
-        },
-        list = {
-          max_items = 500,
-          selection = {
-            auto_insert = false,
-          },
-        },
-      },
-      signature = {
-        enabled = true,
-        window = {
-          border = 'rounded',
-          max_height = 30,
-          max_width = 100,
-        },
-      },
-      fuzzy = { implementation = 'prefer_rust_with_warning' },
-    },
-    opts_extend = { 'sources.default' },
-  },
-
-  ------------------------------------------------------------------
-  -- LSP, Mason, formatting
-  ------------------------------------------------------------------
-  {
-    'neovim/nvim-lspconfig',
-    dependencies = {
-      'saghen/blink.cmp',
-      'williamboman/mason.nvim',
-      'williamboman/mason-lspconfig.nvim',
-    },
-
-    config = function()
-      local ensure_installed = {
-        'gopls',
-        'ts_ls',
-        'svelte',
-        'html',
-        'htmx',
-        'tailwindcss',
-        'ols',
-        'clangd',
-        'lua_ls',
-        'cssls',
-        'eslint',
-        'templ',
-        'zls',
-        'basedpyright',
-        'ruff',
-      }
-      require('mason').setup {
-        ensure_installed = ensure_installed,
-        ui = { border = 'rounded', backdrop = 100 }, -- 100 = no dimmed backdrop
-      }
-      require('mason-lspconfig').setup {
-        ensure_installed = ensure_installed,
-        automatic_installation = true, -- mason-lspconfig v1 only
-        automatic_enable = false,      -- servers are enabled explicitly below
-      }
-
-      -- Defaults applied to every server
-      vim.lsp.config('*', {
-        capabilities = require('blink.cmp').get_lsp_capabilities(),
-      })
-
-      -- Don't let the templ buffers use these servers' formatting/highlight
-      local no_templ_on_attach = function(client, _)
-        if vim.bo.filetype == 'templ' then
-          client.server_capabilities.documentFormattingProvider = false
-          client.server_capabilities.documentRangeFormattingProvider = false
-          client.server_capabilities.documentHighlightProvider = false
-        end
+-- Build steps after a plugin is installed or updated. Registered before
+-- vim.pack.add() so it also runs on first install.
+vim.api.nvim_create_autocmd('PackChanged', {
+  desc = 'Run plugin build steps',
+  group = vim.api.nvim_create_augroup('pack-build', { clear = true }),
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if kind ~= 'install' and kind ~= 'update' then
+      return
+    end
+    if name == 'telescope-fzf-native.nvim' and vim.fn.executable 'make' == 1 then
+      vim.system({ 'make' }, { cwd = ev.data.path })
+    elseif name == 'nvim-treesitter' and kind == 'update' then
+      if not ev.data.active then
+        vim.cmd.packadd 'nvim-treesitter'
       end
-
-      vim.lsp.config('gopls', {
-        on_attach = no_templ_on_attach,
-        settings = {
-          gopls = {
-            gofumpt = true,
-            hints = {
-              assignVariableTypes = true,
-              compositeLiteralFields = true,
-              compositeLiteralTypes = true,
-              constantValues = true,
-              functionTypeParameters = true,
-              parameterNames = true,
-              rangeVariableTypes = true,
-            },
-            analyses = {
-              nilness = true,
-              unusedparams = true,
-              unusedwrite = true,
-              unusedfunc = true,
-              useany = true,
-            },
-            completeUnimported = true,
-            staticcheck = true,
-          },
-        },
-      })
-      vim.lsp.config('ts_ls', {
-        root_markers = { '.git' },
-      })
-      vim.lsp.config('zls', {
-        cmd = { 'zls' },
-        filetypes = { 'zig', 'zir' },
-        root_markers = { 'build.zig', '.git' },
-        settings = {
-          zls = {
-            enable_build_on_save = true,
-            enable_argument_placeholders = false,
-          },
-        },
-      })
-      vim.lsp.config('html', {
-        on_attach = no_templ_on_attach,
-        filetypes = { 'html', 'templ', 'javascript', 'typescript' },
-        init_options = {
-          provideFormatter = false,
-        },
-      })
-      vim.lsp.config('cssls', {
-        on_attach = no_templ_on_attach,
-        filetypes = { 'css', 'html', 'templ' },
-        settings = {
-          css = {
-            lint = {
-              unknownAtRules = 'ignore',
-            },
-          },
-        },
-      })
-      vim.lsp.config('htmx', {
-        on_attach = no_templ_on_attach,
-        filetypes = { 'html' },
-      })
-      vim.lsp.config('tailwindcss', {
-        on_attach = no_templ_on_attach,
-        filetypes = { 'html', 'templ', 'svelte', 'javascript', 'typescript', 'css' },
-        init_options = { userLanguages = { templ = 'html' } },
-      })
-      -- basedpyright handles hover/types; ruff handles lint/format. Avoid duplicate hovers.
-      vim.lsp.config('ruff', {
-        on_attach = function(client, _)
-          client.server_capabilities.hoverProvider = false
-        end,
-      })
-      vim.lsp.config('lua_ls', {
-        settings = {
-          Lua = {
-            runtime = { version = 'LuaJIT' },
-            workspace = {
-              checkThirdParty = false,
-              library = {
-                '${3rd}/luv/library',
-                unpack(vim.api.nvim_get_runtime_file('', true)),
-              },
-            },
-            completion = {
-              callSnippet = 'Replace',
-            },
-          },
-        },
-      })
-
-      vim.lsp.enable {
-        'templ',
-        'gopls',
-        'clangd',
-        'ts_ls',
-        'eslint',
-        'svelte',
-        'ols',
-        'zls',
-        'html',
-        'cssls',
-        'htmx',
-        'tailwindcss',
-        'lua_ls',
-        'basedpyright',
-        'ruff',
-      }
-
-      vim.diagnostic.config { float = { border = 'single' } }
-    end,
-  },
-
-  { -- Autoformat
-    'stevearc/conform.nvim',
-    version = 'v5.7.0',
-    opts = {
-      notify_on_error = false,
-      format_on_save = {
-        timeout_ms = 500,
-        lsp_fallback = true,
-      },
-      formatters_by_ft = {
-        c = { 'clang-format' },
-        h = { 'clang-format' },
-        javascript = { 'prettier' },
-        typescript = { 'prettier' },
-        svelte = { 'prettier' },
-        html = { 'prettier' },
-        python = { 'ruff_format' },
-      },
-      formatters = {
-        clang_format = {
-          args = { '-style=webkit' },
-        },
-      },
-    },
-  },
-
-  ------------------------------------------------------------------
-  -- Treesitter
-  ------------------------------------------------------------------
-  { -- Highlight, edit, and navigate code
-    -- Uses the `main` branch rewrite (no more `nvim-treesitter.configs`).
-    -- Requires the `tree-sitter` CLI to compile parsers.
-    'nvim-treesitter/nvim-treesitter',
-    branch = 'main',
-    lazy = false,
-    build = ':TSUpdate',
-    config = function()
-      local ts = require 'nvim-treesitter'
-      ts.setup {}
-
-      -- Custom parser for `go doc` output (used by :GoDoc), which injects Go highlighting into code regions
-      local godoc_parser = {
-        install_info = {
-          url = 'https://github.com/fredrikaverpil/tree-sitter-godoc',
-          revision = 'v0.1.0',
-        },
-      }
-      require('nvim-treesitter.parsers').godoc = godoc_parser
-      vim.api.nvim_create_autocmd('User', {
-        pattern = 'TSUpdate', -- re-register after parser lists reload
-        callback = function()
-          require('nvim-treesitter.parsers').godoc = godoc_parser
-        end,
-      })
-
-      -- Parsers to keep installed (async; no-op for ones already present)
-      ts.install {
-        'go',
-        'gomod',
-        'gosum',
-        'gowork',
-        'gitignore',
-        'rust',
-        'bash',
-        'comment',
-        'dockerfile',
-        'fish',
-        'typescript',
-        'c',
-        'lua',
-        'vim',
-        'vimdoc',
-        'query',
-        'heex',
-        'javascript',
-        'html',
-        'zig',
-        'cpp',
-        'svelte',
-        'sql',
-        'gotmpl',
-        'python',
-        'css',
-        'templ',
-        'tsx',
-        'godoc',
-      }
-
-      -- Enable highlighting + treesitter indent per buffer, and install a
-      -- missing parser on first use (replaces `auto_install`/`highlight`/`indent`).
-      vim.api.nvim_create_autocmd('FileType', {
-        group = vim.api.nvim_create_augroup('treesitter-start', { clear = true }),
-        callback = function(args)
-          local lang = vim.treesitter.language.get_lang(args.match)
-          if not lang then
-            return
-          end
-
-          if not vim.tbl_contains(ts.get_installed(), lang) then
-            if vim.tbl_contains(ts.get_available(), lang) then
-              ts.install(lang) -- async; highlighting starts next time the buffer is opened
-            end
-            return
-          end
-
-          if pcall(vim.treesitter.start, args.buf, lang) then
-            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-          end
-        end,
-      })
-    end,
-  },
-
-  ------------------------------------------------------------------
-  -- Languages
-  ------------------------------------------------------------------
-  { -- Golang
-    'ray-x/go.nvim',
-    dependencies = {
-      'ray-x/guihua.lua',
-    },
-    config = function()
-      require('go').setup {
-        lsp_inlay_hints = {
-          enable = false,
-        },
-        remap_commands = { GoDoc = false },
-      }
-
-      -- Run gofmt on save
-      local format_sync_grp = vim.api.nvim_create_augroup('GoFormat', {})
-      vim.api.nvim_create_autocmd('BufWritePre', {
-        pattern = '*.go',
-        callback = function()
-          require('go.format').goimport()
-        end,
-        group = format_sync_grp,
-      })
-    end,
-    event = { 'CmdlineEnter' },
-    ft = { 'go', 'gomod' },
-    build = ':lua require("go.install").update_all_sync()', -- if you need to install/update all binaries
-  },
-  {
-    'fredrikaverpil/godoc.nvim',
-    version = '*',
-    dependencies = {
-      {
-        'nvim-treesitter/nvim-treesitter',
-        opts = {
-          ensure_installed = { 'go' },
-        },
-      },
-    },
-    -- build = "go install github.com/lotusirous/gostdsym/stdsym@latest",
-    cmd = { 'GoDoc' },
-    keys = {
-      { '<leader>sD', '<cmd>GoDoc<cr>', desc = '[S]earch Go [D]oc' },
-    },
-    opts = {
-      picker = {
-        type = 'telescope',
-      },
-      adapters = {
-        {
-          name = 'go',
-          opts = {
-            -- highlight docs with the godoc tree-sitter parser (Go code blocks use the Go parser)
-            get_syntax_info = function()
-              return { filetype = 'godoc', language = 'godoc' }
-            end,
-          },
-        },
-      },
-    },
-  },
-  {
-    'ziglang/zig.vim',
-    config = function()
-      vim.cmd 'let g:zig_fmt_autosave = 0'
-    end,
-  },
-  {
-    'MeanderingProgrammer/render-markdown.nvim',
-    dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.nvim' },
-    opts = {},
-  },
-
-  ------------------------------------------------------------------
-  -- Navigation & search
-  ------------------------------------------------------------------
-  { -- Fuzzy Finder (files, lsp, etc)
-    'nvim-telescope/telescope.nvim',
-    event = 'VimEnter',
-    version = '*', -- latest release; the old 0.1.x branch breaks with nvim-treesitter's `main` branch
-    dependencies = {
-      'nvim-lua/plenary.nvim',
-      {
-        'nvim-telescope/telescope-fzf-native.nvim',
-        build = 'make',
-        cond = function()
-          return vim.fn.executable 'make' == 1
-        end,
-      },
-      { 'nvim-telescope/telescope-ui-select.nvim' },
-    },
-    config = function()
-      require('telescope').setup {
-        defaults = {
-          -- Search box at the top, with results listed downward beneath it
-          sorting_strategy = 'ascending',
-          layout_config = {
-            prompt_position = 'top',
-            -- Preview gets 60% of the picker, the results list 40%
-            -- (the default is the reverse on windows under 150 columns)
-            horizontal = { preview_width = 0.6 },
-          },
-        },
-        extensions = {
-          ['ui-select'] = {
-            require('telescope.themes').get_dropdown(),
-          },
-          fzf = {},
-        },
-      }
-
-      -- Enable telescope extensions, if they are installed
-      pcall(require('telescope').load_extension, 'fzf')
-      pcall(require('telescope').load_extension, 'ui-select')
-
-      -- See `:help telescope.builtin`
-      local builtin = require 'telescope.builtin'
-
-      local custom_diagnostics = function()
-        builtin.diagnostics { root_dir = true }
+      vim.cmd 'TSUpdate'
+    elseif name == 'go.nvim' then
+      if not ev.data.active then
+        vim.cmd.packadd 'go.nvim'
       end
-
-      local custom_man = function()
-        builtin.man_pages { sections = { 'ALL' } }
-      end
-
-      vim.keymap.set('n', '<leader>scc', builtin.colorscheme, { desc = '[S]earch [C]olorscheme' })
-      vim.keymap.set('n', '<leader>scs', builtin.commands, { desc = '[S]earch [C]ommand[s]' })
-      vim.keymap.set('n', '<leader>sch', builtin.command_history, { desc = '[S]earch [C]ommand [H]istory' })
-      vim.keymap.set('n', '<leader>scr', builtin.colorscheme, { desc = '[S]earch [C]olo[R]schemes' })
-      vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
-      vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-      vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
-      vim.keymap.set('n', '<leader>bb', builtin.buffers, { desc = '[B]uffer: find open [B]uffers' })
-      vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' })
-      vim.keymap.set('n', '<leader>sm', custom_man, { desc = '[S]earch [M]an Pages' })
-      vim.keymap.set('n', '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
-      vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
-      vim.keymap.set('n', '<leader>sd', custom_diagnostics, { desc = '[S]earch [D]iagnostics' })
-      vim.keymap.set('n', '<leader>sr', builtin.resume, { desc = '[S]earch [R]esume' })
-      vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
-
-      -- Slightly advanced example of overriding default behavior and theme
-      vim.keymap.set('n', '<leader>/', function()
-        -- You can pass additional configuration to telescope to change theme, layout, etc.
-        builtin.current_buffer_fuzzy_find(require('telescope.themes').get_dropdown {
-          winblend = 10,
-          previewer = false,
-        })
-      end, { desc = '[/] Fuzzily search in current buffer' })
-
-      vim.keymap.set('n', '<leader>s/', function()
-        builtin.live_grep {
-          grep_open_files = true,
-          prompt_title = 'Live Grep in Open Files',
-        }
-      end, { desc = '[S]earch [/] in Open Files' })
-
-      vim.keymap.set('n', '<leader>sn', function()
-        builtin.find_files { cwd = vim.fn.stdpath 'config' }
-      end, { desc = '[S]earch [N]eovim files' })
-    end,
-  },
-  {
-    'rmagatti/goto-preview',
-    event = 'BufEnter',
-    config = function()
-      require('goto-preview').setup {
-        width = 200,
-        height = 45,
-      }
-    end,
-  },
-  {
-    'stevearc/oil.nvim',
-    dependencies = { 'nvim-tree/nvim-web-devicons' },
-    lazy = false, -- needed so `nvim <dir>` opens oil
-    keys = {
-      { '-', '<cmd>Oil<cr>', desc = 'Open parent directory (Oil)' },
-    },
-    opts = {
-      default_file_explorer = true,
-      view_options = {
-        show_hidden = true,
-      },
-      preview_win = {
-        -- Skip previews of big files so they can't freeze the editor
-        disable_preview = function(filename)
-          local stat = (vim.uv or vim.loop).fs_stat(filename)
-          if not stat or stat.type ~= 'file' then
-            return false
-          end
-          local image_exts = { png = 1, jpg = 1, jpeg = 1, gif = 1, webp = 1, bmp = 1, tif = 1, tiff = 1, avif = 1, heic = 1, svg = 1, ico = 1 }
-          local is_image = image_exts[(filename:match '%.([^./]+)$' or ''):lower()] ~= nil
-          local max_bytes = is_image and 16 * 1024 * 1024 or 2 * 1024 * 1024 -- 16 MB images, 2 MB everything else
-          return stat.size > max_bytes
-        end,
-      },
-    },
-  },
-  { 'alexghergh/nvim-tmux-navigation' },
-
-  ------------------------------------------------------------------
-  -- Editing
-  ------------------------------------------------------------------
-  { 'numToStr/Comment.nvim',          opts = {} },
-  {
-    'folke/todo-comments.nvim',
-    event = 'VimEnter',
-    dependencies = { 'nvim-lua/plenary.nvim' },
-    opts = { signs = false },
-  },
-  {
-    'nvim-mini/mini.nvim',
-    config = function()
-      local statusline = require 'mini.statusline'
-
-      -- Transparent bar made of rounded "pills": mode | git + diagnostics | ... | lsp, filetype | position
-      local nr = vim.fn.nr2char
-      local cap_l, cap_r = nr(0xe0b6), nr(0xe0b4) -- rounded pill ends
-      local diag_icons = { Error = nr(0xf015a), Warn = nr(0xf0026), Info = nr(0xf02fc), Hint = nr(0xf0335) }
-      local diag_hl = {
-        Error = 'DiagnosticError',
-        Warn = 'DiagnosticWarn',
-        Info = 'DiagnosticInfo',
-        Hint =
-        'DiagnosticHint'
-      }
-
-      -- Pill ends need fg = the pill's background and a transparent bg. Derived from the
-      -- current colorscheme, so (re)build them lazily and whenever the colorscheme changes.
-      local hl_ready = false
-      local function get_hl(name)
-        return vim.api.nvim_get_hl(0, { name = name, link = false })
-      end
-      local function ensure_hl()
-        if hl_ready then
-          return
-        end
-        for _, mode in ipairs { 'Normal', 'Insert', 'Visual', 'Replace', 'Command', 'Other' } do
-          vim.api.nvim_set_hl(0, 'MiniStatuslineCap' .. mode, { fg = get_hl('MiniStatuslineMode' .. mode).bg })
-        end
-        local info_bg = get_hl('MiniStatuslineDevinfo').bg
-        vim.api.nvim_set_hl(0, 'MiniStatuslineCapInfo', { fg = info_bg })
-        for sev, group in pairs(diag_hl) do
-          vim.api.nvim_set_hl(0, 'MiniStatuslineDiag' .. sev, { fg = get_hl(group).fg, bg = info_bg })
-        end
-        vim.api.nvim_set_hl(0, 'MiniStatuslineDim', { fg = get_hl('Comment').fg })
-        hl_ready = true
-      end
-      vim.api.nvim_create_autocmd('ColorScheme', {
-        desc = 'Rebuild statusline pill highlights',
-        callback = function()
-          hl_ready = false
-        end,
-      })
-
-      local function pill(text_hl, cap_hl, text)
-        return table.concat { '%#', cap_hl, '#', cap_l, '%#', text_hl, '#', text, '%#', cap_hl, '#', cap_r, '%*' }
-      end
-
-      local function join(parts)
-        return table.concat(vim.tbl_filter(function(p)
-          return p ~= ''
-        end, parts), ' ')
-      end
-
-      -- Per-severity coloured counts, e.g. "E 2  W 1"
-      local function diagnostics()
-        if statusline.is_truncated(75) then
-          return ''
-        end
-        local counts = vim.diagnostic.count(0)
-        local parts = {}
-        for _, sev in ipairs { 'Error', 'Warn', 'Info', 'Hint' } do
-          local n = counts[vim.diagnostic.severity[sev:upper()]]
-          if n and n > 0 then
-            parts[#parts + 1] = string.format('%%#MiniStatuslineDiag%s#%s %d', sev, diag_icons[sev], n)
-          end
-        end
-        return table.concat(parts, ' ')
-      end
-
-      statusline.setup {
-        content = {
-          active = function()
-            ensure_hl()
-            local mode, mode_hl = statusline.section_mode { trunc_width = 120 }
-            local suffix = mode_hl:gsub('^MiniStatuslineMode', '')
-
-            local git = statusline.section_git { trunc_width = 40 }
-            local diff = statusline.section_diff { trunc_width = 75 }
-            -- trunc_width this large always takes the short form: just the filetype icon + name
-            local filetype = statusline.section_fileinfo { trunc_width = 9999 }
-            -- always the short form: path relative to cwd, with [+]/[RO] flags
-            local filename = statusline.section_filename { trunc_width = 9999 }
-            local lsp = statusline.section_lsp { trunc_width = 100 }
-            local search = statusline.section_searchcount { trunc_width = 75 }
-
-            local info = join { git, diff, diagnostics() }
-            local position = '%l:%v  %p%%'
-
-            return join {
-              pill(mode_hl, 'MiniStatuslineCap' .. suffix, ' ' .. mode:upper() .. ' '),
-              info ~= '' and pill('MiniStatuslineDevinfo', 'MiniStatuslineCapInfo', ' ' .. info .. ' ') or '',
-              '%#MiniStatuslineFilename#' .. filename .. '%<',
-              '%=',
-              lsp ~= '' and ('%#MiniStatuslineDim#' .. lsp) or '',
-              search ~= '' and ('%#MiniStatuslineFilename#' .. search) or '',
-              filetype ~= '' and pill('MiniStatuslineFileinfo', 'MiniStatuslineCapInfo', ' ' .. filetype .. ' ') or '',
-              pill(mode_hl, 'MiniStatuslineCap' .. suffix, ' ' .. position .. ' '),
-            }
-          end,
-          inactive = function()
-            return '%#MiniStatuslineInactive# %f%m%='
-          end,
-        },
-      }
-
-      -- mini.statusline sets a statusline on every window it sees, including
-      -- floats (blink.cmp menu/docs, hovers), which then show "Normal", "Command", etc.
-      -- Clear it again on floats. Registered after setup() so it runs after mini's own autocmds.
-      vim.api.nvim_create_autocmd({ 'WinEnter', 'BufEnter', 'WinLeave', 'BufLeave' }, {
-        desc = 'Keep mini.statusline off floating windows',
-        callback = function()
-          if vim.api.nvim_win_get_config(0).relative ~= '' then
-            vim.wo.statusline = ''
-          end
-        end,
-      })
-
-      require('mini.move').setup {
-        mappings = {
-          left = '<M-H>',
-          right = '<M-L>',
-          down = '<M-J>',
-          up = '<M-K>',
-          line_left = '<M-H>',
-          line_right = '<M-L>',
-          line_down = '<M-J>',
-          line_up = '<M-K>',
-        },
-      }
-
-      require('mini.splitjoin').setup()
-
-      -- Open buffers shown as tabs along the top
-      require('mini.tabline').setup {
-        format = function(buf_id, label)
-          local text = vim.trim(MiniTabline.default_format(buf_id, label)) -- "<icon> <name>"
-          local modified = vim.bo[buf_id].modified and ' ●' or '' -- unsaved-changes marker
-          return string.format('  %s%s  ', text, modified) -- two spaces of padding on each side
-        end,
-      }
-
-      -- Buffer management (bufremove keeps window layout when deleting a buffer)
-      local bufremove = require 'mini.bufremove'
-      bufremove.setup()
-
-      local function delete_other_buffers()
-        local current = vim.api.nvim_get_current_buf()
-        for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-          if buf ~= current and vim.bo[buf].buflisted then
-            bufremove.delete(buf, false) -- asks before discarding unsaved changes
-          end
-        end
-      end
-
-      vim.keymap.set('n', '<leader>bn', '<cmd>bnext<CR>', { desc = '[B]uffer: [N]ext' })
-      vim.keymap.set('n', '<leader>bp', '<cmd>bprevious<CR>', { desc = '[B]uffer: [P]revious' })
-      vim.keymap.set('n', 'H', '<cmd>bprevious<CR>', { desc = 'Previous buffer' })
-      vim.keymap.set('n', 'L', '<cmd>bnext<CR>', { desc = 'Next buffer' })
-      vim.keymap.set('n', '<leader>bl', '<cmd>buffer #<CR>', { desc = '[B]uffer: [L]ast (alternate)' })
-      vim.keymap.set('n', '<leader>bd', function()
-        bufremove.delete(0, false)
-      end, { desc = '[B]uffer: [D]elete' })
-      vim.keymap.set('n', '<leader>bD', function()
-        bufremove.delete(0, true)
-      end, { desc = '[B]uffer: [D]elete (force, discard changes)' })
-      vim.keymap.set('n', '<leader>bo', delete_other_buffers, { desc = '[B]uffer: delete [O]thers' })
-    end,
-  },
-
-  ------------------------------------------------------------------
-  -- Git
-  ------------------------------------------------------------------
-  {
-    'lewis6991/gitsigns.nvim',
-    opts = {
-      signs = {
-        add = { text = '+' },
-        change = { text = '~' },
-        delete = { text = '_' },
-        topdelete = { text = '‾' },
-        changedelete = { text = '~' },
-      },
-    },
-  },
-  'tpope/vim-fugitive',
-  {
-    'kdheepak/lazygit.nvim',
-    lazy = true,
-    cmd = {
-      'LazyGit',
-      'LazyGitConfig',
-      'LazyGitCurrentFile',
-      'LazyGitFilter',
-      'LazyGitFilterCurrentFile',
-    },
-    -- optional for floating window border decoration
-    dependencies = {
-      'nvim-lua/plenary.nvim',
-    },
-    -- setting the keybinding for LazyGit with 'keys' is recommended in
-    -- order to load the plugin when the command is run for the first time
-    keys = {
-      { '<C-g>', '<cmd>LazyGit<cr>', desc = 'LazyGit' },
-    },
-  },
-
-  ------------------------------------------------------------------
-  -- UI
-  ------------------------------------------------------------------
-  {
-    'folke/which-key.nvim',
-    event = 'VimEnter',
-    opts = {
-      notify = false,
-      win = { border = 'rounded' },
-      spec = {
-        { '<leader>b',  group = '[B]uffer' },
-        { '<leader>c',  group = '[C]ode' },
-        { '<leader>d',  group = '[D]iagnostics / [D]ocument' },
-        { '<leader>g',  group = '[G]et / [G]oto' },
-        { '<leader>l',  group = '[L]sp' },
-        { '<leader>q',  group = '[Q]uickfix' },
-        { '<leader>r',  group = '[R]ename' },
-        { '<leader>s',  group = '[S]earch' },
-        { '<leader>sc', group = '[C]olorschemes / [C]ommands' },
-        { '<leader>w',  group = '[W]orkspace' },
-      },
-    },
-  },
-}, {
-  ui = { border = 'rounded', backdrop = 100 }, -- 100 = no dimmed backdrop
+      require('go.install').update_all_sync()
+    end
+  end,
 })
+
+vim.pack.add {
+  'https://github.com/neanias/everforest-nvim',
+  'https://github.com/tpope/vim-sleuth',
+  'https://github.com/windwp/nvim-autopairs',
+
+  -- Completion
+  'https://github.com/rafamadriz/friendly-snippets',
+  { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range '1.*' }, -- release tag, so pre-built binaries download
+
+  -- LSP server installer, formatting
+  'https://github.com/mason-org/mason.nvim',
+  { src = 'https://github.com/stevearc/conform.nvim', version = 'v5.7.0' },
+
+  -- Treesitter (`main` branch rewrite; needs the `tree-sitter` CLI to compile parsers)
+  { src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
+
+  -- Languages
+  'https://github.com/ray-x/guihua.lua',
+  'https://github.com/ray-x/go.nvim',
+  { src = 'https://github.com/fredrikaverpil/godoc.nvim', version = vim.version.range '*' },
+  'https://github.com/ziglang/zig.vim',
+  'https://github.com/nvim-mini/mini.nvim',
+  'https://github.com/MeanderingProgrammer/render-markdown.nvim',
+
+  -- Navigation & search
+  'https://github.com/nvim-lua/plenary.nvim',
+  'https://github.com/nvim-telescope/telescope-fzf-native.nvim',
+  'https://github.com/nvim-telescope/telescope-ui-select.nvim',
+  -- latest release; the old 0.1.x branch breaks with nvim-treesitter's `main` branch
+  { src = 'https://github.com/nvim-telescope/telescope.nvim', version = vim.version.range '*' },
+  'https://github.com/rmagatti/goto-preview',
+  'https://github.com/nvim-tree/nvim-web-devicons',
+  'https://github.com/stevearc/oil.nvim',
+  'https://github.com/alexghergh/nvim-tmux-navigation',
+
+  -- Editing
+  'https://github.com/numToStr/Comment.nvim',
+  'https://github.com/folke/todo-comments.nvim',
+
+  -- Git
+  'https://github.com/lewis6991/gitsigns.nvim',
+  'https://github.com/tpope/vim-fugitive',
+  'https://github.com/kdheepak/lazygit.nvim',
+
+  -- UI
+  'https://github.com/folke/which-key.nvim',
+}
+
+require('nvim-autopairs').setup {}
+
+------------------------------------------------------------------
+-- Colorscheme
+------------------------------------------------------------------
+require('everforest').setup {
+  background = 'medium',            -- "soft" | "medium" | "hard"
+  transparent_background_level = 2, -- 2 = also status line, tab line, etc.
+  float_style = 'blend',            -- floating windows take the (transparent) Normal background
+  italics = true,
+  show_eob = false,
+  on_highlights = function(hl, p)
+    -- Popup menu (completion, cmdline completion): transparent instead of a solid bar
+    hl.Pmenu = { fg = p.fg, bg = p.none }
+    hl.PmenuSbar = { fg = p.none, bg = p.none }
+    hl.WhichKeyFloat = { fg = p.none, bg = p.none }
+
+    -- Borders between splits: the default colour (bg4) is nearly invisible on a transparent background
+    hl.VertSplit = { fg = p.grey0, bg = p.none }
+    hl.WinSeparator = { fg = p.grey0, bg = p.none }
+    hl.MiniStatuslineInactive = { fg = p.grey0, bg = p.none }
+
+    -- Tabline (mini.tabline): transparent, current tab highlighted with an accent underline
+    hl.TabLine = { fg = p.grey1, bg = p.none }
+    hl.TabLineSel = { fg = p.fg, bg = p.bg2, bold = true }
+    hl.MiniTablineHidden = { fg = p.grey1, bg = p.none }
+    hl.MiniTablineVisible = { fg = p.grey2, bg = p.none }
+    hl.MiniTablineCurrent = { fg = p.fg, bg = p.bg2, bold = true, underline = true, sp = p.green }
+    hl.MiniTablineModifiedHidden = { fg = p.yellow, bg = p.none }
+    hl.MiniTablineModifiedVisible = { fg = p.yellow, bg = p.none }
+    hl.MiniTablineModifiedCurrent = { fg = p.yellow, bg = p.bg2, bold = true, underline = true, sp = p.green }
+
+    -- Statusline: the bar itself is transparent (the pills draw their own backgrounds)
+    hl.MiniStatuslineFilename = { fg = p.grey1, bg = p.none }
+  end,
+}
+vim.o.background = 'dark'
+vim.cmd.colorscheme 'everforest'
+
+------------------------------------------------------------------
+-- Completion (blink.cmp)
+------------------------------------------------------------------
+require('blink.cmp').setup {
+  sources = {
+    default = { 'lsp', 'snippets', 'path', 'buffer' },
+    providers = {
+      lsp = {
+        name = 'lsp',
+        enabled = true,
+        module = 'blink.cmp.sources.lsp',
+        score_offset = 1000,
+        fallbacks = { 'buffer' },
+      },
+      snippets = {
+        name = 'snippets',
+        enabled = true,
+        module = 'blink.cmp.sources.snippets',
+        score_offset = 950,
+        max_items = 5,
+        fallbacks = { 'buffer' },
+      },
+      path = {
+        name = 'path',
+        enabled = true,
+        module = 'blink.cmp.sources.path',
+        score_offset = 900,
+        max_items = 3,
+        fallbacks = { 'buffer' },
+      },
+      buffer = {
+        name = 'buffer',
+        enabled = true,
+        module = 'blink.cmp.sources.buffer',
+        score_offset = 800,
+        max_items = 3,
+        min_keyword_length = 4,
+      },
+    },
+  },
+  keymap = {
+    preset = 'default',
+    ['<C-l>'] = { 'snippet_forward', 'fallback' },
+    ['<C-h>'] = { 'snippet_backward', 'fallback' },
+  },
+  appearance = {
+    use_nvim_cmp_as_default = true,
+    nerd_font_variant = 'mono',
+    kind_icons = {
+      Text = '󰉿',
+      Method = '󰊕',
+      Function = '󰊕',
+      Constructor = '󰒓',
+
+      Field = '󰜢',
+      Variable = '󰆦',
+      Property = '󰖷',
+
+      Class = '󱡠',
+      Interface = '󱡠',
+      Struct = '󱡠',
+      Module = '󰅩',
+
+      Unit = '󰪚',
+      Value = '󰦨',
+      Enum = '󰦨',
+      EnumMember = '󰦨',
+
+      Keyword = '󰻾',
+      Constant = '󰏿',
+
+      Snippet = '󱄽',
+      Color = '󰏘',
+      File = '󰈔',
+      Reference = '󰬲',
+      Folder = '󰉋',
+      Event = '󱐋',
+      Operator = '󰪚',
+      TypeParameter = '󰬛',
+    },
+  },
+  completion = {
+    menu = {
+      auto_show = true,
+      border = 'rounded',
+      min_width = 30,
+      max_height = 20,
+      draw = {
+        -- icon | label + detail | kind (kind moved to the right so labels line up)
+        columns = { { 'kind_icon' }, { 'label', 'label_description', gap = 1 }, { 'kind' } },
+        treesitter = { 'lsp' }, -- syntax-highlight LSP labels
+      },
+    },
+    documentation = {
+      auto_show = true,
+      auto_show_delay_ms = 200,
+      window = {
+        border = 'rounded',
+        max_height = 30,
+        max_width = 100,
+      },
+    },
+    list = {
+      max_items = 500,
+      selection = {
+        auto_insert = false,
+      },
+    },
+  },
+  signature = {
+    enabled = true,
+    window = {
+      border = 'rounded',
+      max_height = 30,
+      max_width = 100,
+    },
+  },
+  fuzzy = { implementation = 'prefer_rust_with_warning' },
+}
+
+------------------------------------------------------------------
+-- Formatting
+------------------------------------------------------------------
+require('conform').setup {
+  notify_on_error = false,
+  format_on_save = {
+    timeout_ms = 500,
+    lsp_fallback = true,
+  },
+  formatters_by_ft = {
+    c = { 'clang-format' },
+    h = { 'clang-format' },
+    javascript = { 'prettier' },
+    typescript = { 'prettier' },
+    svelte = { 'prettier' },
+    html = { 'prettier' },
+    python = { 'ruff_format' },
+  },
+  formatters = {
+    clang_format = {
+      args = { '-style=webkit' },
+    },
+  },
+}
+
+------------------------------------------------------------------
+-- Treesitter
+------------------------------------------------------------------
+do
+  local ts = require 'nvim-treesitter'
+  ts.setup {}
+
+  -- Custom parser for `go doc` output (used by :GoDoc), which injects Go highlighting into code regions
+  local godoc_parser = {
+    install_info = {
+      url = 'https://github.com/fredrikaverpil/tree-sitter-godoc',
+      revision = 'v0.1.0',
+    },
+  }
+  require('nvim-treesitter.parsers').godoc = godoc_parser
+  vim.api.nvim_create_autocmd('User', {
+    pattern = 'TSUpdate', -- re-register after parser lists reload
+    callback = function()
+      require('nvim-treesitter.parsers').godoc = godoc_parser
+    end,
+  })
+
+  -- Parsers to keep installed (async; no-op for ones already present)
+  ts.install {
+    'go',
+    'gomod',
+    'gosum',
+    'gowork',
+    'gitignore',
+    'rust',
+    'bash',
+    'comment',
+    'dockerfile',
+    'fish',
+    'typescript',
+    'c',
+    'lua',
+    'vim',
+    'vimdoc',
+    'query',
+    'heex',
+    'javascript',
+    'html',
+    'zig',
+    'cpp',
+    'svelte',
+    'sql',
+    'gotmpl',
+    'python',
+    'css',
+    'templ',
+    'tsx',
+    'godoc',
+  }
+
+  -- Enable highlighting + treesitter indent per buffer, and install a
+  -- missing parser on first use (replaces `auto_install`/`highlight`/`indent`).
+  vim.api.nvim_create_autocmd('FileType', {
+    group = vim.api.nvim_create_augroup('treesitter-start', { clear = true }),
+    callback = function(args)
+      local lang = vim.treesitter.language.get_lang(args.match)
+      if not lang then
+        return
+      end
+
+      if not vim.tbl_contains(ts.get_installed(), lang) then
+        if vim.tbl_contains(ts.get_available(), lang) then
+          ts.install(lang) -- async; highlighting starts next time the buffer is opened
+        end
+        return
+      end
+
+      if pcall(vim.treesitter.start, args.buf, lang) then
+        vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+      end
+    end,
+  })
+end
+
+------------------------------------------------------------------
+-- Languages
+------------------------------------------------------------------
+-- Golang
+require('go').setup {
+  lsp_inlay_hints = {
+    enable = false,
+  },
+  remap_commands = { GoDoc = false },
+}
+
+-- Run gofmt on save
+vim.api.nvim_create_autocmd('BufWritePre', {
+  pattern = '*.go',
+  callback = function()
+    require('go.format').goimport()
+  end,
+  group = vim.api.nvim_create_augroup('GoFormat', {}),
+})
+
+require('godoc').setup {
+  picker = {
+    type = 'telescope',
+  },
+  adapters = {
+    {
+      name = 'go',
+      opts = {
+        -- highlight docs with the godoc tree-sitter parser (Go code blocks use the Go parser)
+        get_syntax_info = function()
+          return { filetype = 'godoc', language = 'godoc' }
+        end,
+      },
+    },
+  },
+}
+vim.keymap.set('n', '<leader>sD', '<cmd>GoDoc<cr>', { desc = '[S]earch Go [D]oc' })
+
+vim.g.zig_fmt_autosave = 0
+
+require('render-markdown').setup {}
+
+------------------------------------------------------------------
+-- Navigation & search
+------------------------------------------------------------------
+do -- Fuzzy Finder (files, lsp, etc)
+  require('telescope').setup {
+    defaults = {
+      -- Search box at the top, with results listed downward beneath it
+      sorting_strategy = 'ascending',
+      layout_config = {
+        prompt_position = 'top',
+        -- Preview gets 60% of the picker, the results list 40%
+        -- (the default is the reverse on windows under 150 columns)
+        horizontal = { preview_width = 0.6 },
+      },
+    },
+    extensions = {
+      ['ui-select'] = {
+        require('telescope.themes').get_dropdown(),
+      },
+      fzf = {},
+    },
+  }
+
+  -- Enable telescope extensions, if they are installed
+  pcall(require('telescope').load_extension, 'fzf')
+  pcall(require('telescope').load_extension, 'ui-select')
+
+  -- See `:help telescope.builtin`
+  local builtin = require 'telescope.builtin'
+
+  local custom_diagnostics = function()
+    builtin.diagnostics { root_dir = true }
+  end
+
+  local custom_man = function()
+    builtin.man_pages { sections = { 'ALL' } }
+  end
+
+  vim.keymap.set('n', '<leader>scc', builtin.colorscheme, { desc = '[S]earch [C]olorscheme' })
+  vim.keymap.set('n', '<leader>scs', builtin.commands, { desc = '[S]earch [C]ommand[s]' })
+  vim.keymap.set('n', '<leader>sch', builtin.command_history, { desc = '[S]earch [C]ommand [H]istory' })
+  vim.keymap.set('n', '<leader>scr', builtin.colorscheme, { desc = '[S]earch [C]olo[R]schemes' })
+  vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
+  vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
+  vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
+  vim.keymap.set('n', '<leader>bb', builtin.buffers, { desc = '[B]uffer: find open [B]uffers' })
+  vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' })
+  vim.keymap.set('n', '<leader>sm', custom_man, { desc = '[S]earch [M]an Pages' })
+  vim.keymap.set('n', '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
+  vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
+  vim.keymap.set('n', '<leader>sd', custom_diagnostics, { desc = '[S]earch [D]iagnostics' })
+  vim.keymap.set('n', '<leader>sr', builtin.resume, { desc = '[S]earch [R]esume' })
+  vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
+
+  -- Slightly advanced example of overriding default behavior and theme
+  vim.keymap.set('n', '<leader>/', function()
+    -- You can pass additional configuration to telescope to change theme, layout, etc.
+    builtin.current_buffer_fuzzy_find(require('telescope.themes').get_dropdown {
+      winblend = 10,
+      previewer = false,
+    })
+  end, { desc = '[/] Fuzzily search in current buffer' })
+
+  vim.keymap.set('n', '<leader>s/', function()
+    builtin.live_grep {
+      grep_open_files = true,
+      prompt_title = 'Live Grep in Open Files',
+    }
+  end, { desc = '[S]earch [/] in Open Files' })
+
+  vim.keymap.set('n', '<leader>sn', function()
+    builtin.find_files { cwd = vim.fn.stdpath 'config' }
+  end, { desc = '[S]earch [N]eovim files' })
+end
+
+require('goto-preview').setup {
+  width = 200,
+  height = 45,
+}
+
+require('oil').setup {
+  default_file_explorer = true,
+  view_options = {
+    show_hidden = true,
+  },
+  preview_win = {
+    -- Skip previews of big files so they can't freeze the editor
+    disable_preview = function(filename)
+      local stat = (vim.uv or vim.loop).fs_stat(filename)
+      if not stat or stat.type ~= 'file' then
+        return false
+      end
+      local image_exts = { png = 1, jpg = 1, jpeg = 1, gif = 1, webp = 1, bmp = 1, tif = 1, tiff = 1, avif = 1, heic = 1, svg = 1, ico = 1 }
+      local is_image = image_exts[(filename:match '%.([^./]+)$' or ''):lower()] ~= nil
+      local max_bytes = is_image and 16 * 1024 * 1024 or 2 * 1024 * 1024 -- 16 MB images, 2 MB everything else
+      return stat.size > max_bytes
+    end,
+  },
+}
+vim.keymap.set('n', '-', '<cmd>Oil<cr>', { desc = 'Open parent directory (Oil)' })
+
+------------------------------------------------------------------
+-- Editing
+------------------------------------------------------------------
+require('Comment').setup {}
+require('todo-comments').setup { signs = false }
+
+do
+  local statusline = require 'mini.statusline'
+
+  -- Transparent bar made of rounded "pills": mode | git + diagnostics | ... | lsp, filetype | position
+  local nr = vim.fn.nr2char
+  local cap_l, cap_r = nr(0xe0b6), nr(0xe0b4) -- rounded pill ends
+  local diag_icons = { Error = nr(0xf015a), Warn = nr(0xf0026), Info = nr(0xf02fc), Hint = nr(0xf0335) }
+  local diag_hl = {
+    Error = 'DiagnosticError',
+    Warn = 'DiagnosticWarn',
+    Info = 'DiagnosticInfo',
+    Hint =
+    'DiagnosticHint'
+  }
+
+  -- Pill ends need fg = the pill's background and a transparent bg. Derived from the
+  -- current colorscheme, so (re)build them lazily and whenever the colorscheme changes.
+  local hl_ready = false
+  local function get_hl(name)
+    return vim.api.nvim_get_hl(0, { name = name, link = false })
+  end
+  local function ensure_hl()
+    if hl_ready then
+      return
+    end
+    for _, mode in ipairs { 'Normal', 'Insert', 'Visual', 'Replace', 'Command', 'Other' } do
+      vim.api.nvim_set_hl(0, 'MiniStatuslineCap' .. mode, { fg = get_hl('MiniStatuslineMode' .. mode).bg })
+    end
+    local info_bg = get_hl('MiniStatuslineDevinfo').bg
+    vim.api.nvim_set_hl(0, 'MiniStatuslineCapInfo', { fg = info_bg })
+    for sev, group in pairs(diag_hl) do
+      vim.api.nvim_set_hl(0, 'MiniStatuslineDiag' .. sev, { fg = get_hl(group).fg, bg = info_bg })
+    end
+    vim.api.nvim_set_hl(0, 'MiniStatuslineDim', { fg = get_hl('Comment').fg })
+    hl_ready = true
+  end
+  vim.api.nvim_create_autocmd('ColorScheme', {
+    desc = 'Rebuild statusline pill highlights',
+    callback = function()
+      hl_ready = false
+    end,
+  })
+
+  local function pill(text_hl, cap_hl, text)
+    return table.concat { '%#', cap_hl, '#', cap_l, '%#', text_hl, '#', text, '%#', cap_hl, '#', cap_r, '%*' }
+  end
+
+  local function join(parts)
+    return table.concat(vim.tbl_filter(function(p)
+      return p ~= ''
+    end, parts), ' ')
+  end
+
+  -- Per-severity coloured counts, e.g. "E 2  W 1"
+  local function diagnostics()
+    if statusline.is_truncated(75) then
+      return ''
+    end
+    local counts = vim.diagnostic.count(0)
+    local parts = {}
+    for _, sev in ipairs { 'Error', 'Warn', 'Info', 'Hint' } do
+      local n = counts[vim.diagnostic.severity[sev:upper()]]
+      if n and n > 0 then
+        parts[#parts + 1] = string.format('%%#MiniStatuslineDiag%s#%s %d', sev, diag_icons[sev], n)
+      end
+    end
+    return table.concat(parts, ' ')
+  end
+
+  statusline.setup {
+    content = {
+      active = function()
+        ensure_hl()
+        local mode, mode_hl = statusline.section_mode { trunc_width = 120 }
+        local suffix = mode_hl:gsub('^MiniStatuslineMode', '')
+
+        local git = statusline.section_git { trunc_width = 40 }
+        local diff = statusline.section_diff { trunc_width = 75 }
+        -- trunc_width this large always takes the short form: just the filetype icon + name
+        local filetype = statusline.section_fileinfo { trunc_width = 9999 }
+        -- always the short form: path relative to cwd, with [+]/[RO] flags
+        local filename = statusline.section_filename { trunc_width = 9999 }
+        local lsp = statusline.section_lsp { trunc_width = 100 }
+        local search = statusline.section_searchcount { trunc_width = 75 }
+
+        local info = join { git, diff, diagnostics() }
+        local position = '%l:%v  %p%%'
+
+        return join {
+          pill(mode_hl, 'MiniStatuslineCap' .. suffix, ' ' .. mode:upper() .. ' '),
+          info ~= '' and pill('MiniStatuslineDevinfo', 'MiniStatuslineCapInfo', ' ' .. info .. ' ') or '',
+          '%#MiniStatuslineFilename#' .. filename .. '%<',
+          '%=',
+          lsp ~= '' and ('%#MiniStatuslineDim#' .. lsp) or '',
+          search ~= '' and ('%#MiniStatuslineFilename#' .. search) or '',
+          filetype ~= '' and pill('MiniStatuslineFileinfo', 'MiniStatuslineCapInfo', ' ' .. filetype .. ' ') or '',
+          pill(mode_hl, 'MiniStatuslineCap' .. suffix, ' ' .. position .. ' '),
+        }
+      end,
+      inactive = function()
+        return '%#MiniStatuslineInactive# %f%m%='
+      end,
+    },
+  }
+
+  -- mini.statusline sets a statusline on every window it sees, including
+  -- floats (blink.cmp menu/docs, hovers), which then show "Normal", "Command", etc.
+  -- Clear it again on floats. Registered after setup() so it runs after mini's own autocmds.
+  vim.api.nvim_create_autocmd({ 'WinEnter', 'BufEnter', 'WinLeave', 'BufLeave' }, {
+    desc = 'Keep mini.statusline off floating windows',
+    callback = function()
+      if vim.api.nvim_win_get_config(0).relative ~= '' then
+        vim.wo.statusline = ''
+      end
+    end,
+  })
+
+  require('mini.move').setup {
+    mappings = {
+      left = '<M-H>',
+      right = '<M-L>',
+      down = '<M-J>',
+      up = '<M-K>',
+      line_left = '<M-H>',
+      line_right = '<M-L>',
+      line_down = '<M-J>',
+      line_up = '<M-K>',
+    },
+  }
+
+  require('mini.splitjoin').setup()
+
+  -- Open buffers shown as tabs along the top
+  require('mini.tabline').setup {
+    format = function(buf_id, label)
+      local text = vim.trim(MiniTabline.default_format(buf_id, label)) -- "<icon> <name>"
+      local modified = vim.bo[buf_id].modified and ' ●' or '' -- unsaved-changes marker
+      return string.format('  %s%s  ', text, modified) -- two spaces of padding on each side
+    end,
+  }
+
+  -- Buffer management (bufremove keeps window layout when deleting a buffer)
+  local bufremove = require 'mini.bufremove'
+  bufremove.setup()
+
+  local function delete_other_buffers()
+    local current = vim.api.nvim_get_current_buf()
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if buf ~= current and vim.bo[buf].buflisted then
+        bufremove.delete(buf, false) -- asks before discarding unsaved changes
+      end
+    end
+  end
+
+  vim.keymap.set('n', '<leader>bn', '<cmd>bnext<CR>', { desc = '[B]uffer: [N]ext' })
+  vim.keymap.set('n', '<leader>bp', '<cmd>bprevious<CR>', { desc = '[B]uffer: [P]revious' })
+  vim.keymap.set('n', 'H', '<cmd>bprevious<CR>', { desc = 'Previous buffer' })
+  vim.keymap.set('n', 'L', '<cmd>bnext<CR>', { desc = 'Next buffer' })
+  vim.keymap.set('n', '<leader>bl', '<cmd>buffer #<CR>', { desc = '[B]uffer: [L]ast (alternate)' })
+  vim.keymap.set('n', '<leader>bd', function()
+    bufremove.delete(0, false)
+  end, { desc = '[B]uffer: [D]elete' })
+  vim.keymap.set('n', '<leader>bD', function()
+    bufremove.delete(0, true)
+  end, { desc = '[B]uffer: [D]elete (force, discard changes)' })
+  vim.keymap.set('n', '<leader>bo', delete_other_buffers, { desc = '[B]uffer: delete [O]thers' })
+end
+
+------------------------------------------------------------------
+-- Git
+------------------------------------------------------------------
+require('gitsigns').setup {
+  signs = {
+    add = { text = '+' },
+    change = { text = '~' },
+    delete = { text = '_' },
+    topdelete = { text = '‾' },
+    changedelete = { text = '~' },
+  },
+}
+vim.keymap.set('n', '<C-g>', '<cmd>LazyGit<cr>', { desc = 'LazyGit' })
+
+------------------------------------------------------------------
+-- UI
+------------------------------------------------------------------
+require('which-key').setup {
+  notify = false,
+  win = { border = 'rounded' },
+  spec = {
+    { '<leader>b',  group = '[B]uffer' },
+    { '<leader>c',  group = '[C]ode' },
+    { '<leader>d',  group = '[D]iagnostics / [D]ocument' },
+    { '<leader>g',  group = '[G]et / [G]oto' },
+    { '<leader>l',  group = '[L]sp' },
+    { '<leader>p',  group = '[P]lugins' },
+    { '<leader>q',  group = '[Q]uickfix' },
+    { '<leader>r',  group = '[R]ename' },
+    { '<leader>s',  group = '[S]earch' },
+    { '<leader>sc', group = '[C]olorschemes / [C]ommands' },
+    { '<leader>w',  group = '[W]orkspace' },
+  },
+}
+
+----------------------------------------------------------------------
+-- 3. LSP
+----------------------------------------------------------------------
+-- Mason only installs the server binaries (and puts them on PATH);
+-- the servers themselves are configured and started by vim.lsp.
+require('mason').setup {
+  ui = { border = 'rounded', backdrop = 100 }, -- 100 = no dimmed backdrop
+}
+
+do
+  local mason_packages = {
+    'gopls',
+    'typescript-language-server',
+    'svelte-language-server',
+    'html-lsp',
+    'htmx-lsp',
+    'tailwindcss-language-server',
+    'ols',
+    'clangd',
+    'lua-language-server',
+    'css-lsp',
+    'eslint-lsp',
+    'templ',
+    'zls',
+    'basedpyright',
+    'ruff',
+  }
+  local registry = require 'mason-registry'
+  registry.refresh(function()
+    for _, name in ipairs(mason_packages) do
+      local ok, pkg = pcall(registry.get_package, name)
+      if ok and not pkg:is_installed() then
+        pkg:install()
+      end
+    end
+  end)
+end
+
+-- Defaults applied to every server
+vim.lsp.config('*', {
+  capabilities = require('blink.cmp').get_lsp_capabilities(),
+})
+
+do
+  -- Don't let the templ buffers use these servers' formatting/highlight
+  local no_templ_on_attach = function(client, _)
+    if vim.bo.filetype == 'templ' then
+      client.server_capabilities.documentFormattingProvider = false
+      client.server_capabilities.documentRangeFormattingProvider = false
+      client.server_capabilities.documentHighlightProvider = false
+    end
+  end
+
+  local js_ts_filetypes = { 'javascript', 'javascriptreact', 'javascript.jsx', 'typescript', 'typescriptreact', 'typescript.tsx' }
+
+  vim.lsp.config('gopls', {
+    cmd = { 'gopls' },
+    filetypes = { 'go', 'gomod', 'gowork', 'gotmpl' },
+    root_markers = { 'go.work', 'go.mod', '.git' },
+    on_attach = no_templ_on_attach,
+    settings = {
+      gopls = {
+        gofumpt = true,
+        hints = {
+          assignVariableTypes = true,
+          compositeLiteralFields = true,
+          compositeLiteralTypes = true,
+          constantValues = true,
+          functionTypeParameters = true,
+          parameterNames = true,
+          rangeVariableTypes = true,
+        },
+        analyses = {
+          nilness = true,
+          unusedparams = true,
+          unusedwrite = true,
+          unusedfunc = true,
+          useany = true,
+        },
+        completeUnimported = true,
+        staticcheck = true,
+      },
+    },
+  })
+  vim.lsp.config('ts_ls', {
+    cmd = { 'typescript-language-server', '--stdio' },
+    filetypes = js_ts_filetypes,
+    root_markers = { '.git' },
+    init_options = { hostInfo = 'neovim' },
+  })
+  vim.lsp.config('svelte', {
+    cmd = { 'svelteserver', '--stdio' },
+    filetypes = { 'svelte' },
+    root_markers = { 'package.json', '.git' },
+  })
+  vim.lsp.config('eslint', {
+    cmd = { 'vscode-eslint-language-server', '--stdio' },
+    filetypes = vim.list_extend({ 'vue', 'svelte', 'astro', 'htmlangular' }, js_ts_filetypes),
+    root_markers = {
+      '.eslintrc',
+      '.eslintrc.js',
+      '.eslintrc.cjs',
+      '.eslintrc.yaml',
+      '.eslintrc.yml',
+      '.eslintrc.json',
+      'eslint.config.js',
+      'eslint.config.mjs',
+      'eslint.config.cjs',
+      'eslint.config.ts',
+      'eslint.config.mts',
+      'eslint.config.cts',
+    },
+    workspace_required = true, -- only start in projects that have an ESLint config
+    -- The server reads these instead of having its own defaults
+    settings = {
+      validate = 'on',
+      useESLintClass = false,
+      codeActionOnSave = { enable = false, mode = 'all' },
+      format = true,
+      quiet = false,
+      onIgnoredFiles = 'off',
+      rulesCustomizations = {},
+      run = 'onType',
+      problems = { shortenToSingleLine = false },
+      nodePath = '',
+      workingDirectory = { mode = 'location' },
+      codeAction = {
+        disableRuleComment = { enable = true, location = 'separateLine' },
+        showDocumentation = { enable = true },
+      },
+    },
+    before_init = function(_, config)
+      if config.root_dir then
+        config.settings.workspaceFolder = { uri = config.root_dir, name = vim.fn.fnamemodify(config.root_dir, ':t') }
+      end
+    end,
+  })
+  vim.lsp.config('zls', {
+    cmd = { 'zls' },
+    filetypes = { 'zig', 'zir' },
+    root_markers = { 'build.zig', '.git' },
+    settings = {
+      zls = {
+        enable_build_on_save = true,
+        enable_argument_placeholders = false,
+      },
+    },
+  })
+  vim.lsp.config('ols', {
+    cmd = { 'ols' },
+    filetypes = { 'odin' },
+    root_markers = { 'ols.json', '.git' },
+  })
+  vim.lsp.config('clangd', {
+    cmd = { 'clangd' },
+    filetypes = { 'c', 'cpp', 'objc', 'objcpp', 'cuda', 'proto' },
+    root_markers = { '.clangd', '.clang-tidy', '.clang-format', 'compile_commands.json', 'compile_flags.txt', 'configure.ac', '.git' },
+    capabilities = {
+      textDocument = { completion = { editsNearCursor = true } },
+      offsetEncoding = { 'utf-8', 'utf-16' },
+    },
+  })
+  vim.lsp.config('templ', {
+    cmd = { 'templ', 'lsp' },
+    filetypes = { 'templ' },
+    root_markers = { 'go.work', 'go.mod', '.git' },
+  })
+  vim.lsp.config('html', {
+    cmd = { 'vscode-html-language-server', '--stdio' },
+    filetypes = { 'html', 'templ', 'javascript', 'typescript' },
+    root_markers = { 'package.json', '.git' },
+    on_attach = no_templ_on_attach,
+    settings = {},
+    init_options = {
+      provideFormatter = false,
+      embeddedLanguages = { css = true, javascript = true },
+      configurationSection = { 'html', 'css', 'javascript' },
+    },
+  })
+  vim.lsp.config('cssls', {
+    cmd = { 'vscode-css-language-server', '--stdio' },
+    filetypes = { 'css', 'html', 'templ' },
+    root_markers = { 'package.json', '.git' },
+    on_attach = no_templ_on_attach,
+    init_options = { provideFormatter = true },
+    settings = {
+      css = {
+        validate = true,
+        lint = {
+          unknownAtRules = 'ignore',
+        },
+      },
+      scss = { validate = true },
+      less = { validate = true },
+    },
+  })
+  vim.lsp.config('htmx', {
+    cmd = { 'htmx-lsp' },
+    filetypes = { 'html' },
+    root_markers = { '.git' },
+    on_attach = no_templ_on_attach,
+  })
+  vim.lsp.config('tailwindcss', {
+    cmd = { 'tailwindcss-language-server', '--stdio' },
+    filetypes = { 'html', 'templ', 'svelte', 'javascript', 'typescript', 'css' },
+    root_markers = {
+      'tailwind.config.js',
+      'tailwind.config.cjs',
+      'tailwind.config.mjs',
+      'tailwind.config.ts',
+      'postcss.config.js',
+      'postcss.config.cjs',
+      'postcss.config.mjs',
+      'postcss.config.ts',
+      'package.json',
+      '.git',
+    },
+    on_attach = no_templ_on_attach,
+    init_options = { userLanguages = { templ = 'html' } },
+    settings = {
+      tailwindCSS = {
+        validate = true,
+        lint = {
+          cssConflict = 'warning',
+          invalidApply = 'error',
+          invalidScreen = 'error',
+          invalidVariant = 'error',
+          invalidConfigPath = 'error',
+          invalidTailwindDirective = 'error',
+          recommendedVariantOrder = 'warning',
+        },
+        classAttributes = { 'class', 'className', 'class:list', 'classList', 'ngClass' },
+      },
+    },
+  })
+  vim.lsp.config('lua_ls', {
+    cmd = { 'lua-language-server' },
+    filetypes = { 'lua' },
+    root_markers = { '.luarc.json', '.luarc.jsonc', '.luacheckrc', '.stylua.toml', 'stylua.toml', 'selene.toml', 'selene.yml', '.git' },
+    settings = {
+      Lua = {
+        runtime = { version = 'LuaJIT' },
+        workspace = {
+          checkThirdParty = false,
+          library = {
+            '${3rd}/luv/library',
+            unpack(vim.api.nvim_get_runtime_file('', true)),
+          },
+        },
+        completion = {
+          callSnippet = 'Replace',
+        },
+      },
+    },
+  })
+  local python_root_markers = { 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', 'pyrightconfig.json', 'ruff.toml', '.ruff.toml', '.git' }
+  vim.lsp.config('basedpyright', {
+    cmd = { 'basedpyright-langserver', '--stdio' },
+    filetypes = { 'python' },
+    root_markers = python_root_markers,
+    settings = {
+      basedpyright = {
+        analysis = {
+          autoSearchPaths = true,
+          useLibraryCodeForTypes = true,
+          diagnosticMode = 'openFilesOnly',
+        },
+      },
+    },
+  })
+  -- basedpyright handles hover/types; ruff handles lint/format. Avoid duplicate hovers.
+  vim.lsp.config('ruff', {
+    cmd = { 'ruff', 'server' },
+    filetypes = { 'python' },
+    root_markers = python_root_markers,
+    settings = {},
+    on_attach = function(client, _)
+      client.server_capabilities.hoverProvider = false
+    end,
+  })
+end
+
+vim.lsp.enable {
+  'templ',
+  'gopls',
+  'clangd',
+  'ts_ls',
+  'eslint',
+  'svelte',
+  'ols',
+  'zls',
+  'html',
+  'cssls',
+  'htmx',
+  'tailwindcss',
+  'lua_ls',
+  'basedpyright',
+  'ruff',
+}
+
+vim.diagnostic.config { float = { border = 'single' } }
 
 ----------------------------------------------------------------------
 -- 4. Keymaps
--- (Defined after lazy.setup because several reference plugin modules.)
+-- (Defined after the plugins because several reference plugin modules.)
 ----------------------------------------------------------------------
 
 -- Clear search highlight
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<CR>', { desc = 'Clear search highlight' })
+
+-- Plugins (vim.pack)
+vim.keymap.set('n', '<leader>pu', '<cmd>packupdate<CR>', { desc = '[P]lugins: [U]pdate' })
+vim.keymap.set('n', '<leader>pc', '<cmd>packdel ++all<CR>', { desc = '[P]lugins: [C]lean (delete plugins no longer in config)' })
 
 -- Diagnostic keymaps
 vim.keymap.set('n', '[d', function()
@@ -1172,7 +1247,7 @@ local function toggle_inlay()
 end
 
 -- LSP: Actions
-vim.keymap.set('n', '<leader>lr', '<cmd>LspRestart<CR>', { silent = true, desc = '[L]sp [R]estart' })
+vim.keymap.set('n', '<leader>lr', '<cmd>lsp restart<CR>', { silent = true, desc = '[L]sp [R]estart' })
 vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, { desc = '[C]ode [A]ction' })
 vim.keymap.set('n', '<leader>cr', vim.lsp.buf.rename, { desc = '[R]ename' })
 vim.keymap.set('n', '<leader>dd', vim.diagnostic.open_float, { desc = 'Open [D]iagnostic In Hover' })
